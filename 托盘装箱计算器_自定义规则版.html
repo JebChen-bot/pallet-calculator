@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="format-detection" content="telephone=no">
+<title>托盘装箱计算器</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",Arial,sans-serif;background:#f3f6fa;color:#183153}
+body{padding:22px 14px 36px}main{max-width:650px;margin:0 auto}h1{font-size:23px;margin:2px 0 7px}.subhead{font-size:13px;color:#64748b;margin:0 0 18px}
+.card{background:#fff;border:1px solid #e1e8f0;border-radius:14px;padding:16px;margin:12px 0;box-shadow:0 2px 9px rgba(20,45,75,.04)}
+h2{font-size:15px;margin:0 0 13px}.rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.rule{background:#f4f7fb;border-radius:10px;padding:11px 6px}.rule label{display:block;font-size:12px;color:#64748b;margin-bottom:7px}.rule input{width:100%;height:42px;text-align:center;font-size:18px;font-weight:700;padding:0 3px}
+input{border:1px solid #b9c7d8;border-radius:8px;background:#fff;color:#183153;outline:none;appearance:none;min-width:0}
+input:focus{border-color:#2463a6;box-shadow:0 0 0 2px rgba(36,99,166,.1)}
+.note{text-align:center;color:#64748b;font-size:12px;line-height:1.6;margin:11px 0 0}
+label.mainlabel{display:block;font-size:14px;font-weight:600;margin-bottom:9px}
+.inputrow{display:flex;gap:9px}#total{display:block;min-width:0;flex:1;height:48px;padding:0 12px;font-size:18px}
+button{height:44px;padding:0 15px;border:0;border-radius:9px;background:#2463a6;color:#fff;font-size:14px;font-weight:700;white-space:nowrap;touch-action:manipulation}
+button:active{background:#174d82}.secondary{background:#eaf0f7;color:#24415f}.secondary:active{background:#dbe6f2}
+.actions{display:flex;gap:8px;margin-top:12px}.actions button{flex:1}
+.err{color:#b42318;font-size:12px;min-height:18px;margin-top:8px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.result{min-width:0;background:#f4f7fb;border-radius:10px;padding:13px 10px}
+.caption{font-size:12px;color:#64748b}.value{font-size:23px;font-weight:700;margin-top:7px;overflow-wrap:anywhere}.small{font-size:12px;color:#64748b;margin-top:4px}
+.units{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:10px}.unit{text-align:center;background:#f4f7fb;border-radius:10px;padding:12px 2px}.unit b{display:block;font-size:24px}.unit span{font-size:12px;color:#64748b}
+.details{font-size:13px;line-height:1.9;margin-top:13px;overflow-wrap:anywhere}.hint{font-size:12px;color:#64748b;line-height:1.7;margin:14px 2px}
+@media(max-width:360px){body{padding:16px 10px}.value{font-size:20px}.rule input{font-size:16px}.inputrow{gap:6px}button{padding:0 12px}}
+</style>
+</head>
+<body>
+<main>
+<h1>托盘装箱计算器</h1>
+<p class="subhead">支持自定义装载规则 · 微信 / 手机 / 电脑浏览器</p>
+
+<section class="card">
+<h2>自定义装载规则</h2>
+<div class="rules">
+ <div class="rule"><label for="perBox">每箱桶数</label><input id="perBox" type="number" min="1" step="1" value="6" inputmode="numeric"></div>
+ <div class="rule"><label for="boxesLayer">每层箱数</label><input id="boxesLayer" type="number" min="1" step="1" value="9" inputmode="numeric"></div>
+ <div class="rule"><label for="layersPallet">每托盘层数</label><input id="layersPallet" type="number" min="1" step="1" value="5" inputmode="numeric"></div>
+</div>
+<p class="note" id="ruleSummary">每层 54 桶 · 每托盘 270 桶</p>
+<div class="actions">
+ <button class="secondary" id="resetRules" type="button">恢复默认规则</button>
+ <button id="applyRules" type="button">应用装载规则</button>
+</div>
+<div class="err" id="ruleError"></div>
+</section>
+
+<section class="card">
+<label class="mainlabel" for="total">请输入总桶数</label>
+<div class="inputrow">
+ <input id="total" type="number" min="0" step="1" inputmode="numeric" placeholder="例如：1351">
+ <button id="calc" type="button">计算</button>
+</div>
+<div class="err" id="error"></div>
+</section>
+
+<section class="card" aria-live="polite">
+<h2>计算结果</h2>
+<div class="grid">
+ <div class="result"><div class="caption">整托盘</div><div class="value" id="pallets">—</div><div class="small" id="fullCount">完整托盘桶数</div></div>
+ <div class="result"><div class="caption">非整托盘余量</div><div class="value" id="remain">—</div><div class="small">剩余桶数</div></div>
+</div>
+<div class="units">
+ <div class="unit"><b id="layers">—</b><span>层</span></div>
+ <div class="unit"><b id="boxes">—</b><span>箱</span></div>
+ <div class="unit"><b id="loose">—</b><span>桶</span></div>
+</div>
+<div class="details" id="details">输入总桶数后点击“计算”。</div>
+</section>
+<p class="hint">计算顺序：完整托盘 → 剩余整层 → 剩余整箱 → 散桶。修改规则后请点击「应用装载规则」，再进行计算。默认规则为每箱 6 桶、每层 9 箱、每托盘 5 层。</p>
+</main>
+<script>
+(function(){
+ var active={perBox:6,boxesLayer:9,layersPallet:5};
+ function el(id){return document.getElementById(id);}
+ function fmt(n){return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,",");}
+ function readRules(){
+   var a=Number(el("perBox").value),b=Number(el("boxesLayer").value),c=Number(el("layersPallet").value);
+   if(!el("perBox").value||!el("boxesLayer").value||!el("layersPallet").value||
+      !isFinite(a)||!isFinite(b)||!isFinite(c)||a<1||b<1||c<1||
+      Math.floor(a)!==a||Math.floor(b)!==b||Math.floor(c)!==c||
+      a>1000000||b>1000000||c>1000000){
+     el("ruleError").innerHTML="请将三个装载规则都设置为 1 至 1,000,000 之间的正整数。";
+     return false;
+   }
+   active={perBox:a,boxesLayer:b,layersPallet:c};
+   el("ruleError").innerHTML="";
+   updateSummary();
+   return true;
+ }
+ function updateSummary(){
+   var perLayer=active.perBox*active.boxesLayer;
+   var perPallet=perLayer*active.layersPallet;
+   el("ruleSummary").innerHTML="每层 "+fmt(perLayer)+" 桶 · 每托盘 "+fmt(perPallet)+" 桶";
+ }
+ function calculate(){
+   el("error").innerHTML="";
+   var raw=el("total").value,n=Number(raw);
+   if(raw===""||!isFinite(n)||n<0||Math.floor(n)!==n||n>9007199254740991){
+     el("error").innerHTML="请输入有效的非负整数桶数。";return;
+   }
+   var perLayer=active.perBox*active.boxesLayer;
+   var perPallet=perLayer*active.layersPallet;
+   if(!isSafeInteger(perPallet)||perPallet<1){el("error").innerHTML="当前装载规则计算值过大，请调小规则数值。";return;}
+   var pallets=Math.floor(n/perPallet),rest=n-pallets*perPallet;
+   var layers=Math.floor(rest/perLayer);rest-=layers*perLayer;
+   var boxes=Math.floor(rest/active.perBox),loose=rest-boxes*active.perBox;
+   var full=pallets*perPallet,remainder=n-full;
+   el("pallets").innerHTML=fmt(pallets)+" 托盘";
+   el("fullCount").innerHTML=fmt(full)+" 桶";
+   el("remain").innerHTML=fmt(remainder)+" 桶";
+   el("layers").innerHTML=fmt(layers);
+   el("boxes").innerHTML=fmt(boxes);
+   el("loose").innerHTML=fmt(loose);
+   el("details").innerHTML="<strong>总计：</strong>"+fmt(n)+" 桶<br>"+
+    "<strong>当前规则：</strong>每箱 "+fmt(active.perBox)+" 桶、每层 "+fmt(active.boxesLayer)+" 箱、每托盘 "+fmt(active.layersPallet)+" 层<br>"+
+    "<strong>整托盘：</strong>"+fmt(pallets)+" 托盘（"+fmt(full)+" 桶）<br>"+
+    "<strong>非整托盘：</strong>"+fmt(layers)+" 层、"+fmt(boxes)+" 箱、"+fmt(loose)+" 桶（"+fmt(remainder)+" 桶）";
+ }
+ function isSafeInteger(x){return typeof Number.isSafeInteger==="function"?Number.isSafeInteger(x):isFinite(x)&&Math.floor(x)===x&&Math.abs(x)<=9007199254740991;}
+ el("applyRules").onclick=function(){if(readRules()){if(el("total").value!=="")calculate();}};
+ el("resetRules").onclick=function(){
+   el("perBox").value="6";el("boxesLayer").value="9";el("layersPallet").value="5";
+   if(readRules()&&el("total").value!=="")calculate();
+ };
+ el("calc").onclick=calculate;
+ el("total").onkeydown=function(e){e=e||window.event;if(e.key==="Enter"||e.keyCode===13)calculate();};
+ updateSummary();
+})();
+</script>
+</body>
+</html>
